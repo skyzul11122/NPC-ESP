@@ -1,0 +1,357 @@
+
+-- NPC ESP TRACKER V4 + AUTO AIM
+-- DELTA EXECUTOR
+-- MOBILE SUPPORT
+-- AUTO RESCAN + NO DISTANCE LIMIT
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+local UIS = game:GetService("UserInputService")
+
+local Enabled = true
+local AimEnabled = false
+local AimSmoothness = 0.18
+
+local NPCs = {}
+
+local Targets = {
+    "BigTusk",
+    "Boar",
+    "Civet",
+    "Junglefowl",
+    "Monitor",
+    "Quail",
+    "Cemani"
+}
+
+local Selected = {}
+for _,name in ipairs(Targets) do
+    Selected[name] = true
+end
+
+local old = CoreGui:FindFirstChild("NPC_ESP_V3")
+if old then old:Destroy() end
+
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "NPC_ESP_V3"
+GUI.ResetOnSpawn = false
+GUI.Parent = CoreGui
+
+-- MASTER ESP BUTTON
+
+local Master = Instance.new("TextButton")
+Master.Size = UDim2.new(0,65,0,25)
+Master.Position = UDim2.new(0,15,0.5,0)
+Master.BackgroundColor3 = Color3.fromRGB(20,130,50)
+Master.TextColor3 = Color3.new(1,1,1)
+Master.TextSize = 11
+Master.Text = "ESP ON"
+Master.Parent = GUI
+
+Instance.new("UICorner",Master).CornerRadius =
+    UDim.new(0,6)
+
+Master.MouseButton1Click:Connect(function()
+    Enabled = not Enabled
+
+    Master.Text = Enabled and "ESP ON" or "ESP OFF"
+    Master.BackgroundColor3 = Enabled
+        and Color3.fromRGB(20,130,50)
+        or Color3.fromRGB(35,35,35)
+end)
+
+-- AUTO AIM BUTTON
+
+local AimButton = Instance.new("TextButton")
+AimButton.Size = UDim2.new(0,65,0,25)
+AimButton.Position = UDim2.new(0,15,0.5,30)
+AimButton.BackgroundColor3 = Color3.fromRGB(35,35,35)
+AimButton.TextColor3 = Color3.new(1,1,1)
+AimButton.TextSize = 11
+AimButton.Text = "AIM OFF"
+AimButton.Parent = GUI
+
+Instance.new("UICorner",AimButton).CornerRadius =
+    UDim.new(0,6)
+
+AimButton.MouseButton1Click:Connect(function()
+    AimEnabled = not AimEnabled
+
+    AimButton.Text = AimEnabled and "AIM ON" or "AIM OFF"
+
+    AimButton.BackgroundColor3 = AimEnabled
+        and Color3.fromRGB(20,130,50)
+        or Color3.fromRGB(35,35,35)
+end)
+
+-- SELECT PANEL
+
+local Panel = Instance.new("Frame")
+Panel.Size = UDim2.new(0,140,0,190)
+Panel.Position = UDim2.new(0,90,0.5,-95)
+Panel.BackgroundColor3 = Color3.fromRGB(28,28,28)
+Panel.BorderSizePixel = 0
+Panel.Parent = GUI
+
+Instance.new("UICorner",Panel).CornerRadius =
+    UDim.new(0,7)
+
+local Header = Instance.new("TextButton")
+Header.Size = UDim2.new(1,0,0,27)
+Header.BackgroundColor3 = Color3.fromRGB(45,45,45)
+Header.Text = "NPC SELECT [-]"
+Header.TextColor3 = Color3.new(1,1,1)
+Header.TextSize = 11
+Header.Parent = Panel
+
+Instance.new("UICorner",Header).CornerRadius =
+    UDim.new(0,6)
+
+-- DRAG
+
+local dragging = false
+local dragStart, startPos
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        dragStart = input.Position
+        startPos = Panel.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+
+        local delta = input.Position - dragStart
+
+        Panel.Position = UDim2.new(
+            startPos.X.Scale,startPos.X.Offset + delta.X,
+            startPos.Y.Scale,startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- BUTTON LIST
+
+local List = Instance.new("Frame")
+List.Size = UDim2.new(1,0,1,-30)
+List.Position = UDim2.new(0,0,0,30)
+List.BackgroundTransparency = 1
+List.Parent = Panel
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0,3)
+Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+Layout.Parent = List
+
+for _,name in ipairs(Targets) do
+
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(0,130,0,24)
+    Button.BackgroundColor3 = Color3.fromRGB(20,110,50)
+    Button.TextColor3 = Color3.new(1,1,1)
+    Button.TextSize = 10
+    Button.Parent = List
+
+    local function Update()
+        Button.Text = name .. (Selected[name] and " ON" or " OFF")
+
+        Button.BackgroundColor3 = Selected[name]
+            and Color3.fromRGB(20,110,50)
+            or Color3.fromRGB(65,65,65)
+    end
+
+    Update()
+
+    Button.MouseButton1Click:Connect(function()
+        Selected[name] = not Selected[name]
+        Update()
+    end)
+end
+
+-- MINIMIZE
+
+local minimized = false
+
+Header.MouseButton1Click:Connect(function()
+    minimized = not minimized
+
+    List.Visible = not minimized
+
+    Panel.Size = minimized
+        and UDim2.new(0,140,0,27)
+        or UDim2.new(0,140,0,190)
+
+    Header.Text = minimized
+        and "NPC SELECT [+]"
+        or "NPC SELECT [-]"
+end)
+
+-- CREATE ESP
+
+local function AddNPC(model)
+
+    if not model:IsA("Model") then return end
+    if not Selected[model.Name] then return end
+    if NPCs[model] then return end
+
+    local line = Drawing.new("Line")
+    line.Color = Color3.fromRGB(255,0,0)
+    line.Thickness = 2
+    line.Transparency = 1
+    line.Visible = false
+
+    local text = Drawing.new("Text")
+    text.Color = Color3.new(1,1,1)
+    text.Size = 15
+    text.Center = true
+    text.Outline = true
+    text.Visible = false
+
+    NPCs[model] = {
+        Line = line,
+        Text = text
+    }
+end
+
+-- AUTO RESCAN
+
+task.spawn(function()
+    while GUI.Parent do
+
+        for _,obj in ipairs(Workspace:GetDescendants()) do
+            if obj:IsA("Model") then
+                AddNPC(obj)
+            end
+        end
+
+        task.wait(0.5)
+    end
+end)
+
+-- ESP + AUTO AIM UPDATE
+
+RunService.RenderStepped:Connect(function()
+
+    local Camera = Workspace.CurrentCamera
+    if not Camera then return end
+
+    local viewport = Camera.ViewportSize
+    local center = Vector2.new(
+        viewport.X/2,
+        viewport.Y/2
+    )
+
+    local bestPart = nil
+    local bestDistance = math.huge
+
+    for model,data in pairs(NPCs) do
+
+        if not model:IsDescendantOf(Workspace) then
+
+            data.Line:Remove()
+            data.Text:Remove()
+            NPCs[model] = nil
+
+        else
+
+            local part =
+                model:FindFirstChild("Head")
+                or model.PrimaryPart
+                or model:FindFirstChildWhichIsA("BasePart",true)
+
+            -- ESP
+
+            if not Selected[model.Name] then
+
+                data.Line.Visible = false
+                data.Text.Visible = false
+
+            elseif Enabled and part then
+
+                local pos,visible =
+                    Camera:WorldToViewportPoint(part.Position)
+
+                if visible and pos.Z > 0 then
+
+                    data.Line.From = Vector2.new(
+                        viewport.X/2,viewport.Y-5
+                    )
+
+                    data.Line.To = Vector2.new(pos.X,pos.Y)
+                    data.Line.Visible = true
+
+                    data.Text.Text = model.Name
+                    data.Text.Position = Vector2.new(
+                        pos.X,pos.Y-20
+                    )
+
+                    data.Text.Visible = true
+
+                else
+                    data.Line.Visible = false
+                    data.Text.Visible = false
+                end
+
+            else
+                data.Line.Visible = false
+                data.Text.Visible = false
+            end
+
+            -- AUTO AIM TARGET SELECTION
+
+            if AimEnabled
+            and Selected[model.Name]
+            and part then
+
+                local pos,visible =
+                    Camera:WorldToViewportPoint(part.Position)
+
+                if visible and pos.Z > 0 then
+
+                    local screenPos = Vector2.new(
+                        pos.X,pos.Y
+                    )
+
+                    local distance =
+                        (screenPos-center).Magnitude
+
+                    if distance < bestDistance then
+                        bestDistance = distance
+                        bestPart = part
+                    end
+                end
+            end
+        end
+    end
+
+    -- AIM CAMERA
+
+    if AimEnabled and bestPart then
+
+        local targetCFrame = CFrame.lookAt(
+            Camera.CFrame.Position,
+            bestPart.Position
+        )
+
+        Camera.CFrame = Camera.CFrame:Lerp(
+            targetCFrame,
+            AimSmoothness
+        )
+    end
+end)
