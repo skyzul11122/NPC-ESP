@@ -1,0 +1,268 @@
+
+-- ITEM ESP TRACKER V55
+-- MASTER ON/OFF + INDIVIDUAL ITEM SELECT
+-- DELTA EXECUTOR
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Enabled = true
+local Items = {}
+
+local Targets = {
+    "RiverStone",
+    "RustyRing",
+    "ScrapIron",
+    "AncientCoin",
+    "GoldScrap",
+    "OldBottle",
+    "Pearl",
+    "Shell"
+}
+
+local ItemEnabled = {}
+
+for _, name in ipairs(Targets) do
+    ItemEnabled[name] = true
+end
+
+-- CLEAN OLD GUI
+local old = CoreGui:FindFirstChild("ItemESP_V5")
+if old then old:Destroy() end
+
+-- GUI
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "ItemESP_V5"
+GUI.ResetOnSpawn = false
+
+local success = pcall(function()
+    GUI.Parent = CoreGui
+end)
+
+if not success then
+    GUI.Parent = LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- MASTER BUTTON
+local Master = Instance.new("TextButton")
+Master.Size = UDim2.new(0,65,0,27)
+Master.Position = UDim2.new(0,15,0.5,0)
+Master.BackgroundColor3 = Color3.fromRGB(20,130,50)
+Master.TextColor3 = Color3.new(1,1,1)
+Master.TextSize = 11
+Master.Text = "ESP ON"
+Master.Parent = GUI
+
+Instance.new("UICorner",Master).CornerRadius =
+    UDim.new(0,6)
+
+Master.MouseButton1Click:Connect(function()
+    Enabled = not Enabled
+    Master.Text = Enabled and "ESP ON" or "ESP OFF"
+    Master.BackgroundColor3 = Enabled
+        and Color3.fromRGB(20,130,50)
+        or Color3.fromRGB(35,35,35)
+end)
+
+-- ITEM PANEL
+local Panel = Instance.new("Frame")
+Panel.Size = UDim2.new(0,135,0,265)
+Panel.Position = UDim2.new(0,85,0.5,-130)
+Panel.BackgroundColor3 = Color3.fromRGB(28,28,28)
+Panel.BorderSizePixel = 0
+Panel.Parent = GUI
+
+Instance.new("UICorner",Panel).CornerRadius =
+    UDim.new(0,7)
+
+-- DRAG PANEL
+local UIS = game:GetService("UserInputService")
+local dragging = false
+local dragStart, startPos
+
+local Header = Instance.new("TextButton")
+Header.Size = UDim2.new(1,0,0,27)
+Header.BackgroundColor3 = Color3.fromRGB(45,45,45)
+Header.Text = "ITEM SELECT  [-]"
+Header.TextColor3 = Color3.new(1,1,1)
+Header.TextSize = 11
+Header.Parent = Panel
+
+Instance.new("UICorner",Header).CornerRadius =
+    UDim.new(0,6)
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Panel.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+        Panel.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- ITEM BUTTONS
+local List = Instance.new("Frame")
+List.Size = UDim2.new(1,0,1,-30)
+List.Position = UDim2.new(0,0,0,30)
+List.BackgroundTransparency = 1
+List.Parent = Panel
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0,3)
+Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+Layout.Parent = List
+
+local function UpdateButton(button,name)
+    button.Text = name .. (ItemEnabled[name] and " ON" or " OFF")
+    button.BackgroundColor3 = ItemEnabled[name]
+        and Color3.fromRGB(20,110,50)
+        or Color3.fromRGB(65,65,65)
+end
+
+for _, name in ipairs(Targets) do
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(0,125,0,25)
+    Button.BackgroundColor3 = Color3.fromRGB(20,110,50)
+    Button.TextColor3 = Color3.new(1,1,1)
+    Button.TextSize = 10
+    Button.Parent = List
+
+    UpdateButton(Button,name)
+
+    Button.MouseButton1Click:Connect(function()
+        ItemEnabled[name] = not ItemEnabled[name]
+        UpdateButton(Button,name)
+    end)
+end
+
+-- MINIMIZE PANEL
+local minimized = false
+
+Header.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    List.Visible = not minimized
+    Panel.Size = minimized
+        and UDim2.new(0,135,0,27)
+        or UDim2.new(0,135,0,265)
+    Header.Text = minimized and "ITEM SELECT [+]"
+        or "ITEM SELECT [-]"
+end)
+
+-- CREATE ESP
+local function AddItem(obj)
+    if not ItemEnabled[obj.Name] then return end
+    if Items[obj] then return end
+
+    local line = Drawing.new("Line")
+    line.Color = Color3.fromRGB(255,0,0)
+    line.Thickness = 2
+    line.Transparency = 1
+    line.Visible = false
+
+    local text = Drawing.new("Text")
+    text.Color = Color3.fromRGB(255,255,255)
+    text.Size = 15
+    text.Center = true
+    text.Outline = true
+    text.Visible = false
+
+    Items[obj] = {
+        Line = line,
+        Text = text
+    }
+end
+
+-- SCAN
+local function Scan()
+    for _,obj in ipairs(Workspace:GetDescendants()) do
+        AddItem(obj)
+    end
+end
+
+Scan()
+
+Workspace.DescendantAdded:Connect(function(obj)
+    AddItem(obj)
+end)
+
+-- UPDATE ESP
+RunService.RenderStepped:Connect(function()
+    local Camera = Workspace.CurrentCamera
+    if not Camera then return end
+
+    local viewport = Camera.ViewportSize
+
+    for obj,data in pairs(Items) do
+        if not obj.Parent then
+            data.Line:Remove()
+            data.Text:Remove()
+            Items[obj] = nil
+
+        elseif Enabled and ItemEnabled[obj.Name] then
+            local part
+
+            if obj:IsA("BasePart") then
+                part = obj
+            elseif obj:IsA("Model") then
+                part = obj.PrimaryPart
+                    or obj:FindFirstChildWhichIsA("BasePart",true)
+            end
+
+            if part then
+                local pos,visible =
+                    Camera:WorldToViewportPoint(part.Position)
+
+                if visible and pos.Z > 0 then
+                    data.Line.From = Vector2.new(
+                        viewport.X/2,
+                        viewport.Y-5
+                    )
+
+                    data.Line.To = Vector2.new(pos.X,pos.Y)
+                    data.Line.Visible = true
+
+                    data.Text.Text = obj.Name
+                    data.Text.Position = Vector2.new(
+                        pos.X,pos.Y-20
+                    )
+                    data.Text.Visible = true
+                else
+                    data.Line.Visible = false
+                    data.Text.Visible = false
+                end
+            else
+                data.Line.Visible = false
+                data.Text.Visible = false
+            end
+        else
+            data.Line.Visible = false
+            data.Text.Visible = false
+        end
+    end
+end)
+
