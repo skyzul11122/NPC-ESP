@@ -1,0 +1,296 @@
+
+-- HUNT HERD ANDROID NOTIFIER V2
+-- DELTA EXECUTOR | MOBILE
+-- DISCORD WEBHOOK
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local UIS = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- TARGET NPC
+local Targets = {
+    "BigTusk",
+    "Boar",
+    "Civet",
+    "Junglefowl",
+    "Monitor",
+    "Quail",
+    "Cemani",
+    "KijangKencana"
+}
+
+-- DISCORD WEBHOOK
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1578346046080286800/Ox4kn5It82wdieS3ViAFXhGB7iwHeMbMAo0IUfjPGFTNl1SxyYdn3a83eU3zPlk-Xh7e"
+
+local Request =
+    (syn and syn.request)
+    or http_request
+    or request
+
+-- FOLDER
+local Folder = Workspace:WaitForChild("HuntHerd", 10)
+
+if not Folder then
+    warn("HuntHerd folder tidak ditemukan!")
+    return
+end
+
+-- SETTINGS
+local Selected = {}
+local Present = {}
+
+for _, name in ipairs(Targets) do
+    Selected[name] = false
+end
+
+-- GUI PARENT
+local Parent = (gethui and gethui()) or CoreGui
+
+local Old = Parent:FindFirstChild("HuntHerdNotifier")
+if Old then
+    Old:Destroy()
+end
+
+-- SCREEN GUI
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "HuntHerdNotifier"
+Gui.ResetOnSpawn = false
+Gui.Parent = Parent
+
+-- MAIN FRAME
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 210, 0, 285)
+Main.Position = UDim2.new(0, 15, 0.35, 0)
+Main.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+Main.BorderSizePixel = 0
+Main.Parent = Gui
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 8)
+
+-- HEADER
+local Header = Instance.new("TextButton")
+Header.Size = UDim2.new(1, 0, 0, 30)
+Header.BackgroundColor3 = Color3.fromRGB(35, 120, 65)
+Header.BorderSizePixel = 0
+Header.Text = "HUNT HERD  [-]"
+Header.TextColor3 = Color3.new(1, 1, 1)
+Header.TextSize = 12
+Header.Font = Enum.Font.GothamBold
+Header.Parent = Main
+
+Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 8)
+
+-- STATUS
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, -12, 0, 22)
+Status.Position = UDim2.new(0, 6, 0, 34)
+Status.BackgroundTransparency = 1
+Status.Text = "DISCORD WEBHOOK"
+Status.TextColor3 = Color3.fromRGB(150, 150, 150)
+Status.TextSize = 10
+Status.Font = Enum.Font.Gotham
+Status.Parent = Main
+
+-- SELECT TITLE
+local SelectTitle = Instance.new("TextLabel")
+SelectTitle.Size = UDim2.new(1, -12, 0, 20)
+SelectTitle.Position = UDim2.new(0, 6, 0, 57)
+SelectTitle.BackgroundTransparency = 1
+SelectTitle.Text = "SELECT TARGET"
+SelectTitle.TextColor3 = Color3.fromRGB(100, 220, 130)
+SelectTitle.TextSize = 11
+SelectTitle.Font = Enum.Font.GothamBold
+SelectTitle.TextXAlignment = Enum.TextXAlignment.Left
+SelectTitle.Parent = Main
+
+-- LIST
+local List = Instance.new("ScrollingFrame")
+List.Size = UDim2.new(1, -12, 0, 190)
+List.Position = UDim2.new(0, 6, 0, 80)
+List.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
+List.BorderSizePixel = 0
+List.ScrollBarThickness = 3
+List.CanvasSize = UDim2.new(0, 0, 0, 0)
+List.Parent = Main
+
+Instance.new("UICorner", List).CornerRadius = UDim.new(0, 5)
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 4)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.Parent = List
+
+local Padding = Instance.new("UIPadding")
+Padding.PaddingTop = UDim.new(0, 5)
+Padding.PaddingLeft = UDim.new(0, 5)
+Padding.PaddingRight = UDim.new(0, 5)
+Padding.Parent = List
+
+Layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    List.CanvasSize = UDim2.new(0, 0, 0, Layout.AbsoluteContentSize.Y + 10)
+end)
+
+-- DISCORD NOTIFICATION
+local function SendNotification(name)
+    if not Request then
+        Status.Text = "HTTP tidak didukung"
+        return
+    end
+
+    task.spawn(function()
+        local success, err = pcall(function()
+            Request({
+                Url = WEBHOOK_URL,
+                Method = "POST",
+                Headers = {
+                    ["Content-Type"] = "application/json"
+                },
+                Body = HttpService:JSONEncode({
+                    username = "HUNT HERD ALERT",
+                    embeds = {{
+                        title = "NPC TERDETEKSI!",
+                        description = "**" .. name .. "** muncul di Hunt Herd!",
+                        color = 5763719,
+                        timestamp = DateTime.now():ToIsoDate()
+                    }}
+                })
+            })
+        end)
+
+        if success then
+            Status.Text = "Discord terkirim: " .. name
+        else
+            Status.Text = "Gagal kirim Discord"
+            warn(err)
+        end
+    end)
+end
+
+-- DETECT NPC
+local function CheckNPC(obj, isNew)
+    if not obj:IsA("Model") then
+        return
+    end
+
+    local name = obj.Name
+
+    if Selected[name] == nil then
+        return
+    end
+
+    if isNew then
+        Present[obj] = true
+
+        if Selected[name] then
+            SendNotification(name)
+        end
+    else
+        Present[obj] = true
+    end
+end
+
+-- REGISTER NPC EXISTING
+for _, obj in ipairs(Folder:GetChildren()) do
+    CheckNPC(obj, false)
+end
+
+-- NPC BARU
+local ChildAddedConnection = Folder.ChildAdded:Connect(function(obj)
+    CheckNPC(obj, true)
+end)
+
+-- NPC HILANG
+local ChildRemovedConnection = Folder.ChildRemoved:Connect(function(obj)
+    Present[obj] = nil
+end)
+
+-- CREATE SELECT BUTTONS
+for index, name in ipairs(Targets) do
+    local Button = Instance.new("TextButton")
+    Button.Name = name
+    Button.Size = UDim2.new(1, 0, 0, 28)
+    Button.BackgroundColor3 = Color3.fromRGB(48, 48, 55)
+    Button.BorderSizePixel = 0
+    Button.Text = name .. "   OFF"
+    Button.TextColor3 = Color3.fromRGB(200, 200, 200)
+    Button.TextSize = 11
+    Button.Font = Enum.Font.GothamBold
+    Button.LayoutOrder = index
+    Button.Parent = List
+
+    Instance.new("UICorner", Button).CornerRadius = UDim.new(0, 5)
+
+    Button.MouseButton1Click:Connect(function()
+        Selected[name] = not Selected[name]
+
+        if Selected[name] then
+            Button.Text = name .. "   ON"
+            Button.BackgroundColor3 = Color3.fromRGB(30, 110, 60)
+            Button.TextColor3 = Color3.new(1, 1, 1)
+        else
+            Button.Text = name .. "   OFF"
+            Button.BackgroundColor3 = Color3.fromRGB(48, 48, 55)
+            Button.TextColor3 = Color3.fromRGB(200, 200, 200)
+        end
+    end)
+end
+
+-- MINIMIZE
+local Minimized = false
+
+Header.MouseButton1Click:Connect(function()
+    Minimized = not Minimized
+
+    List.Visible = not Minimized
+    Status.Visible = not Minimized
+    SelectTitle.Visible = not Minimized
+
+    Main.Size = Minimized
+        and UDim2.new(0, 150, 0, 30)
+        or UDim2.new(0, 210, 0, 285)
+
+    Header.Text = Minimized and "HUNT HERD  [+]" or "HUNT HERD  [-]"
+end)
+
+-- DRAG MOBILE
+local Dragging = false
+local DragStart
+local StartPosition
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Dragging = true
+        DragStart = input.Position
+        StartPosition = Main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if Dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+        local Delta = input.Position - DragStart
+
+        Main.Position = UDim2.new(
+            StartPosition.X.Scale,
+            StartPosition.X.Offset + Delta.X,
+            StartPosition.Y.Scale,
+            StartPosition.Y.Offset + Delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Dragging = false
+    end
+end)
+
+print("HUNT HERD DISCORD NOTIFIER READY")
