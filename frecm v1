@@ -1,0 +1,156 @@
+
+-- FREECAM MOBILE V7
+-- DELTA EXECUTOR | BUTTON ONLY
+
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local old = CoreGui:FindFirstChild("MobileFreecam")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "MobileFreecam"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+local camera = workspace.CurrentCamera
+local active = false
+local speed = 1
+local moving = false
+local connection
+local oldType, oldSubject
+local yaw, pitch = 0, 0
+local dragTouch, lastTouch
+
+-- BUTTON
+local function button(name,txt,x,y,w,h)
+    local b = Instance.new("TextButton")
+    b.Name = name
+    b.Text = txt
+    b.Size = UDim2.fromOffset(w,h)
+    b.Position = UDim2.new(0,x,1,y)
+    b.AnchorPoint = Vector2.new(0,1)
+    b.BackgroundColor3 = Color3.fromRGB(45,50,60)
+    b.BackgroundTransparency = 0.15
+    b.TextColor3 = Color3.new(1,1,1)
+    b.TextSize = 10
+    b.Font = Enum.Font.GothamBold
+    b.Parent = gui
+
+    Instance.new("UICorner",b).CornerRadius = UDim.new(1,0)
+    return b
+end
+
+-- TOMBOL
+local toggle = button("Toggle","OFF",12,-165,42,32)
+local speedBtn = button("Speed","SPD 1",60,-165,48,32)
+local forward = button("Forward","▲",36,-205,42,32)
+
+-- HOLD MAJU
+forward.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        moving = true
+    end
+end)
+
+forward.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        moving = false
+    end
+end)
+
+-- ENABLE
+local function enable()
+    camera = workspace.CurrentCamera
+    oldType = camera.CameraType
+    oldSubject = camera.CameraSubject
+
+    local look = camera.CFrame.LookVector
+    yaw = math.atan2(-look.X,-look.Z)
+    pitch = math.asin(math.clamp(look.Y,-1,1))
+
+    active = true
+    camera.CameraType = Enum.CameraType.Scriptable
+    toggle.Text = "ON"
+
+    connection = RunService.RenderStepped:Connect(function(dt)
+        if not active then return end
+
+        camera = workspace.CurrentCamera
+
+        local cf = CFrame.Angles(0,yaw,0)
+            * CFrame.Angles(pitch,0,0)
+
+        local pos = camera.CFrame.Position
+
+        if moving then
+            local direction = cf.LookVector
+            pos += direction * speed * 30 * dt
+        end
+
+        camera.CFrame = CFrame.new(pos) * cf
+    end)
+end
+
+-- DISABLE
+local function disable()
+    active = false
+    moving = false
+
+    if connection then
+        connection:Disconnect()
+        connection = nil
+    end
+
+    camera = workspace.CurrentCamera
+    camera.CameraType = oldType or Enum.CameraType.Custom
+    camera.CameraSubject = oldSubject
+
+    toggle.Text = "OFF"
+end
+
+toggle.MouseButton1Click:Connect(function()
+    if active then
+        disable()
+    else
+        enable()
+    end
+end)
+
+-- SPEED
+speedBtn.MouseButton1Click:Connect(function()
+    speed += 1
+    if speed > 5 then speed = 1 end
+    speedBtn.Text = "SPD "..speed
+end)
+
+-- PUTAR KAMERA DENGAN GESER LAYAR KANAN
+UIS.TouchStarted:Connect(function(input,gp)
+    if not active or gp then return end
+
+    if input.Position.X > 180 then
+        dragTouch = input
+        lastTouch = input.Position
+    end
+end)
+
+UIS.TouchMoved:Connect(function(input)
+    if not active or input ~= dragTouch then return end
+
+    local delta = input.Position-lastTouch
+    lastTouch = input.Position
+
+    yaw -= delta.X * 0.005
+    pitch = math.clamp(pitch-delta.Y*0.005,-1.5,1.5)
+end)
+
+UIS.TouchEnded:Connect(function(input)
+    if input == dragTouch then
+        dragTouch = nil
+        lastTouch = nil
+    end
+end)
+
