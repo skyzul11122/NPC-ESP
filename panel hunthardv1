@@ -1,0 +1,237 @@
+
+-- HUNT HERD LIVE EXPLORER MINI V3
+-- DELTA EXECUTOR
+-- NEW ITEM HIGHLIGHT + HISTORY
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local UIS = game:GetService("UserInputService")
+
+local FOLDER_NAME = "HuntHerd"
+local parent = (gethui and gethui()) or game:GetService("CoreGui")
+
+local old = parent:FindFirstChild("HuntHerdExplorer")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "HuntHerdExplorer"
+gui.ResetOnSpawn = false
+gui.Parent = parent
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(220,400)
+main.Position = UDim2.new(0.5,-110,0.2,0)
+main.BackgroundColor3 = Color3.fromRGB(30,30,34)
+main.BorderSizePixel = 0
+main.Parent = gui
+Instance.new("UICorner",main).CornerRadius = UDim.new(0,8)
+
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1,0,0,30)
+top.BackgroundColor3 = Color3.fromRGB(48,48,55)
+top.BorderSizePixel = 0
+top.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,-40,1,0)
+title.Position = UDim2.fromOffset(7,0)
+title.BackgroundTransparency = 1
+title.Text = "HUNT HERD"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextSize = 12
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = top
+
+local mini = Instance.new("TextButton")
+mini.Size = UDim2.fromOffset(25,24)
+mini.Position = UDim2.new(1,-29,0,3)
+mini.Text = "-"
+mini.TextSize = 16
+mini.BackgroundColor3 = Color3.fromRGB(65,65,72)
+mini.TextColor3 = Color3.new(1,1,1)
+mini.Parent = top
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1,-12,0,20)
+status.Position = UDim2.fromOffset(6,32)
+status.BackgroundTransparency = 1
+status.TextColor3 = Color3.fromRGB(80,230,130)
+status.TextSize = 10
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = main
+
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1,-12,1,-91)
+list.Position = UDim2.fromOffset(6,54)
+list.BackgroundColor3 = Color3.fromRGB(22,22,26)
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 3
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.Parent = main
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0,3)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+-- HISTORY
+local history = {}
+local known = {}
+local active = {}
+
+local function addItem(obj)
+    if known[obj] then return end
+    known[obj] = true
+
+    table.insert(history,1,{
+        name = obj.Name,
+        object = obj,
+        time = os.date("%H:%M:%S")
+    })
+end
+
+local function refresh()
+    local folder = Workspace:FindFirstChild(FOLDER_NAME)
+
+    active = {}
+
+    if folder then
+        for _,obj in ipairs(folder:GetChildren()) do
+            active[obj] = true
+            addItem(obj)
+        end
+    end
+
+    for _,v in ipairs(list:GetChildren()) do
+        if v:IsA("TextLabel") then
+            v:Destroy()
+        end
+    end
+
+    local activeCount = 0
+    for _ in pairs(active) do
+        activeCount += 1
+    end
+
+    status.Text = "LIVE: "..activeCount.." | HISTORY: "..#history
+    status.TextColor3 = Color3.fromRGB(80,230,130)
+
+    for i,data in ipairs(history) do
+        local item = Instance.new("TextLabel")
+        item.Size = UDim2.new(1,-5,0,23)
+        item.BackgroundColor3 = active[data.object]
+            and Color3.fromRGB(35,85,55)
+            or Color3.fromRGB(43,43,50)
+        item.BorderSizePixel = 0
+        item.TextColor3 = active[data.object]
+            and Color3.fromRGB(120,255,150)
+            or Color3.fromRGB(190,190,190)
+        item.TextSize = 11
+        item.Font = Enum.Font.Gotham
+        item.TextXAlignment = Enum.TextXAlignment.Left
+        item.LayoutOrder = i
+        item.Text = "  "..i..". "..data.name
+            ..(active[data.object] and " [LIVE]" or " [SEEN]")
+        item.Parent = list
+    end
+end
+
+local refreshBtn = Instance.new("TextButton")
+refreshBtn.Size = UDim2.fromOffset(75,23)
+refreshBtn.Position = UDim2.new(0,6,1,-29)
+refreshBtn.Text = "REFRESH"
+refreshBtn.TextSize = 10
+refreshBtn.BackgroundColor3 = Color3.fromRGB(35,130,75)
+refreshBtn.TextColor3 = Color3.new(1,1,1)
+refreshBtn.Parent = main
+
+refreshBtn.MouseButton1Click:Connect(refresh)
+
+-- MINIMIZE
+local minimized = false
+
+mini.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    list.Visible = not minimized
+    status.Visible = not minimized
+    refreshBtn.Visible = not minimized
+
+    main.Size = minimized
+        and UDim2.fromOffset(110,30)
+        or UDim2.fromOffset(220,400)
+
+    title.Text = minimized and "HUNT +" or "HUNT HERD"
+    mini.Visible = not minimized
+end)
+
+-- DRAG
+local dragging = false
+local dragStart, startPos
+
+top.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position-dragStart
+        main.Position = UDim2.new(
+            startPos.X.Scale,startPos.X.Offset+delta.X,
+            startPos.Y.Scale,startPos.Y.Offset+delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- REALTIME MONITOR
+local connections = {}
+
+local function watch()
+    for _,c in ipairs(connections) do
+        c:Disconnect()
+    end
+    table.clear(connections)
+
+    local folder = Workspace:FindFirstChild(FOLDER_NAME)
+
+    if folder then
+        table.insert(connections,folder.ChildAdded:Connect(function(obj)
+            addItem(obj)
+            refresh()
+        end))
+
+        table.insert(connections,folder.ChildRemoved:Connect(refresh))
+    end
+
+    refresh()
+end
+
+Workspace.ChildAdded:Connect(function(obj)
+    if obj.Name == FOLDER_NAME then
+        watch()
+    end
+end)
+
+Workspace.ChildRemoved:Connect(function(obj)
+    if obj.Name == FOLDER_NAME then
+        watch()
+    end
+end)
+
+watch()
+
