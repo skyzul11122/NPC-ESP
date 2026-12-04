@@ -213,4 +213,3 @@ Workspace.ChildRemoved:Connect(function(obj)
 end)
 
 watch()
-
