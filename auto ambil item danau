@@ -1,0 +1,169 @@
+
+-- AUTO AMBIL BAHAN V2 MINI
+-- DELTA EXECUTOR | MOBILE
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local active = false
+local holdingPrompt = nil
+
+-- HAPUS GUI LAMA
+local old = CoreGui:FindFirstChild("AutoAmbilBahan")
+if old then old:Destroy() end
+
+-- MINI GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "AutoAmbilBahan"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(75, 32)
+frame.Position = UDim2.new(0.5, -37, 0.75, 0)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+Instance.new("UICorner", frame).CornerRadius =
+    UDim.new(0, 8)
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.fromScale(1, 1)
+toggle.BackgroundColor3 = Color3.fromRGB(170, 45, 45)
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.Text = "OFF"
+toggle.TextSize = 13
+toggle.Font = Enum.Font.GothamBold
+toggle.Parent = frame
+
+Instance.new("UICorner", toggle).CornerRadius =
+    UDim.new(0, 8)
+
+-- CEK PROMPT
+local function isPickup(prompt)
+    local action = string.lower(prompt.ActionText or "")
+    local object = string.lower(prompt.ObjectText or "")
+
+    return string.find(action, "pick up", 1, true)
+        or string.find(action, "ambil bahan", 1, true)
+        or string.find(object, "small gold scrap", 1, true)
+end
+
+-- POSISI PROMPT
+local function getPosition(prompt)
+    local parent = prompt.Parent
+
+    if parent:IsA("Attachment") then
+        return parent.WorldPosition
+    elseif parent:IsA("BasePart") then
+        return parent.Position
+    end
+
+    return nil
+end
+
+-- CARI BAHAN TERDEKAT
+local function findPrompt()
+    local character = player.Character
+    local root = character and
+        character:FindFirstChild("HumanoidRootPart")
+
+    if not root then return nil end
+
+    local nearest = nil
+    local nearestDistance = math.huge
+
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("ProximityPrompt")
+        and obj.Enabled
+        and isPickup(obj) then
+
+            local position = getPosition(obj)
+
+            if position then
+                local distance =
+                    (root.Position - position).Magnitude
+
+                if distance <= obj.MaxActivationDistance
+                and distance < nearestDistance then
+
+                    nearest = obj
+                    nearestDistance = distance
+                end
+            end
+        end
+    end
+
+    return nearest
+end
+
+-- STOP HOLD
+local function stopHolding()
+    if holdingPrompt then
+        pcall(function()
+            holdingPrompt:InputHoldEnd()
+        end)
+
+        holdingPrompt = nil
+    end
+end
+
+-- ON / OFF
+toggle.MouseButton1Click:Connect(function()
+    active = not active
+
+    if active then
+        toggle.Text = "ON"
+        toggle.BackgroundColor3 =
+            Color3.fromRGB(35, 145, 75)
+    else
+        toggle.Text = "OFF"
+        toggle.BackgroundColor3 =
+            Color3.fromRGB(170, 45, 45)
+
+        stopHolding()
+    end
+end)
+
+-- AUTO LOOP
+task.spawn(function()
+    while gui.Parent do
+        if active then
+            local prompt = findPrompt()
+
+            if prompt then
+                holdingPrompt = prompt
+
+                pcall(function()
+                    prompt:InputHoldBegin()
+                end)
+
+                local duration =
+                    math.max(prompt.HoldDuration, 0.1)
+
+                local started = os.clock()
+
+                while active
+                and prompt.Parent
+                and os.clock() - started < duration do
+                    task.wait(0.05)
+                end
+
+                stopHolding()
+                task.wait(0.3)
+            else
+                task.wait(0.25)
+            end
+        else
+            task.wait(0.2)
+        end
+    end
+
+    stopHolding()
+end)
+
