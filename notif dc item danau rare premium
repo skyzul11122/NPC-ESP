@@ -1,0 +1,351 @@
+
+-- TREASURE DISCORD NOTIFIER V2
+-- DELTA EXECUTOR | MOBILE
+-- PREMIUM DISCORD NOTIFICATION
+-- WORKSPACE DETECTION
+-- DRAG + MINIMIZE
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local UIS = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+
+local Player = Players.LocalPlayer
+
+-- DISCORD WEBHOOK
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1578416359224639488/QnUboL2Pdo7liVbmX5lAGp7X0sOV-pPHer3Cvswx-813aCUTXe4VcwQZQ7MuibT6DvPV"
+
+-- TARGET ITEMS
+local Targets = {
+    "RustyRing",
+    "ScrapIron",
+    "AncientCoin",
+    "GoldScrap",
+    "Pearl",
+    "TreasureChest"
+}
+
+local Request =
+    (syn and syn.request)
+    or http_request
+    or request
+
+-- WORKSPACE
+local Folder = Workspace
+
+-- SETTINGS
+local Selected = {}
+local Notified = {}
+
+for _, name in ipairs(Targets) do
+    Selected[name] = false
+end
+
+-- GUI PARENT
+local Parent = (gethui and gethui()) or CoreGui
+
+local Old = Parent:FindFirstChild("HuntHerdNotifier")
+if Old then Old:Destroy() end
+
+-- GUI
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "HuntHerdNotifier"
+Gui.ResetOnSpawn = false
+Gui.Parent = Parent
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0,220,0,310)
+Main.Position = UDim2.new(0,15,0.35,0)
+Main.BackgroundColor3 = Color3.fromRGB(25,25,30)
+Main.BorderSizePixel = 0
+Main.Parent = Gui
+
+Instance.new("UICorner",Main).CornerRadius = UDim.new(0,8)
+
+-- HEADER
+local Header = Instance.new("TextButton")
+Header.Size = UDim2.new(1,0,0,30)
+Header.BackgroundColor3 = Color3.fromRGB(35,120,65)
+Header.BorderSizePixel = 0
+Header.Text = "TREASURE  [-]"
+Header.TextColor3 = Color3.new(1,1,1)
+Header.TextSize = 12
+Header.Font = Enum.Font.GothamBold
+Header.Parent = Main
+
+Instance.new("UICorner",Header).CornerRadius = UDim.new(0,8)
+
+-- STATUS
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1,-12,0,22)
+Status.Position = UDim2.new(0,6,0,34)
+Status.BackgroundTransparency = 1
+Status.Text = "DISCORD: READY"
+Status.TextColor3 = Color3.fromRGB(150,150,150)
+Status.TextSize = 10
+Status.Font = Enum.Font.Gotham
+Status.Parent = Main
+
+-- TITLE
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,-12,0,20)
+Title.Position = UDim2.new(0,6,0,57)
+Title.BackgroundTransparency = 1
+Title.Text = "SELECT ITEM"
+Title.TextColor3 = Color3.fromRGB(100,220,130)
+Title.TextSize = 11
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Main
+
+-- LIST
+local List = Instance.new("ScrollingFrame")
+List.Size = UDim2.new(1,-12,0,190)
+List.Position = UDim2.new(0,6,0,80)
+List.BackgroundColor3 = Color3.fromRGB(32,32,38)
+List.BorderSizePixel = 0
+List.ScrollBarThickness = 3
+List.CanvasSize = UDim2.new(0,0,0,0)
+List.Parent = Main
+
+Instance.new("UICorner",List).CornerRadius = UDim.new(0,5)
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0,4)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.Parent = List
+
+local Padding = Instance.new("UIPadding")
+Padding.PaddingTop = UDim.new(0,5)
+Padding.PaddingLeft = UDim.new(0,5)
+Padding.PaddingRight = UDim.new(0,5)
+Padding.Parent = List
+
+Layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    List.CanvasSize = UDim2.new(0,0,0,Layout.AbsoluteContentSize.Y+10)
+end)
+
+-- PREMIUM MESSAGE
+local function PremiumMessage(title,name)
+    return
+        "━━━━━━━━━━━━━━\n"..
+        "💎 **"..title.."**\n"..
+        "━━━━━━━━━━━━━━\n"..
+        "📦 Item: **"..name.."**\n"..
+        "👤 Player: "..Player.Name.."\n"..
+        "━━━━━━━━━━━━━━"
+end
+
+-- DISCORD SENDER
+local function SendDiscord(message)
+    if not Request then
+        Status.Text = "HTTP NOT SUPPORTED"
+        return
+    end
+
+    if WEBHOOK_URL == "" or WEBHOOK_URL == "ISI_WEBHOOK_BARU" then
+        Status.Text = "ISI WEBHOOK DULU"
+        return
+    end
+
+    task.spawn(function()
+        Status.Text = "SENDING..."
+
+        local success,response = pcall(function()
+            return Request({
+                Url = WEBHOOK_URL,
+                Method = "POST",
+                Headers = {
+                    ["Content-Type"] = "application/json"
+                },
+                Body = HttpService:JSONEncode({
+                    content = message
+                })
+            })
+        end)
+
+        if success then
+            local code = tonumber(
+                response and (response.StatusCode or response.Status)
+            ) or 0
+
+            if code >= 200 and code < 300 then
+                Status.Text = "DISCORD: SENT"
+            else
+                Status.Text = "HTTP ERROR: "..tostring(code)
+            end
+        else
+            Status.Text = "SEND FAILED"
+            warn(response)
+        end
+    end)
+end
+
+-- ITEM DETECTION
+local function CheckItem(obj,isNew)
+    if not (obj:IsA("Model") or obj:IsA("BasePart")) then
+        return
+    end
+
+    local name = obj.Name
+
+    if Selected[name] == nil then
+        return
+    end
+
+    if isNew and Selected[name] and not Notified[obj] then
+        Notified[obj] = true
+
+        SendDiscord(
+            PremiumMessage("TREASURE FOUND",name)
+        )
+    end
+end
+
+-- REGISTER EXISTING ITEMS
+for _,obj in ipairs(Workspace:GetDescendants()) do
+    CheckItem(obj,false)
+end
+
+-- NEW ITEMS
+Workspace.DescendantAdded:Connect(function(obj)
+    CheckItem(obj,true)
+end)
+
+-- ITEM REMOVED
+Workspace.DescendantRemoving:Connect(function(obj)
+    Notified[obj] = nil
+end)
+
+-- SELECT BUTTONS
+for index,name in ipairs(Targets) do
+    local Button = Instance.new("TextButton")
+    Button.Name = name
+    Button.Size = UDim2.new(1,0,0,28)
+    Button.BackgroundColor3 = Color3.fromRGB(48,48,55)
+    Button.BorderSizePixel = 0
+    Button.Text = name.."   OFF"
+    Button.TextColor3 = Color3.fromRGB(200,200,200)
+    Button.TextSize = 11
+    Button.Font = Enum.Font.GothamBold
+    Button.LayoutOrder = index
+    Button.Parent = List
+
+    Instance.new("UICorner",Button).CornerRadius = UDim.new(0,5)
+
+    Button.MouseButton1Click:Connect(function()
+        Selected[name] = not Selected[name]
+
+        if Selected[name] then
+            Button.Text = name.."   ON"
+            Button.BackgroundColor3 = Color3.fromRGB(30,110,60)
+            Button.TextColor3 = Color3.new(1,1,1)
+
+            -- CHECK EXISTING ITEMS
+            for _,obj in ipairs(Workspace:GetDescendants()) do
+                if (obj:IsA("Model") or obj:IsA("BasePart"))
+                and obj.Name == name
+                and not Notified[obj] then
+
+                    Notified[obj] = true
+
+                    SendDiscord(
+                        PremiumMessage("TREASURE DETECTED",name)
+                    )
+                end
+            end
+        else
+            Button.Text = name.."   OFF"
+            Button.BackgroundColor3 = Color3.fromRGB(48,48,55)
+            Button.TextColor3 = Color3.fromRGB(200,200,200)
+        end
+    end)
+end
+
+-- TEST BUTTON
+local Test = Instance.new("TextButton")
+Test.Size = UDim2.new(1,-12,0,25)
+Test.Position = UDim2.new(0,6,0,276)
+Test.BackgroundColor3 = Color3.fromRGB(65,75,110)
+Test.BorderSizePixel = 0
+Test.Text = "TEST DISCORD"
+Test.TextColor3 = Color3.new(1,1,1)
+Test.TextSize = 10
+Test.Font = Enum.Font.GothamBold
+Test.Parent = Main
+
+Instance.new("UICorner",Test).CornerRadius = UDim.new(0,5)
+
+Test.MouseButton1Click:Connect(function()
+    SendDiscord(
+        "━━━━━━━━━━━━━━\n"..
+        "✅ **TREASURE TEST**\n"..
+        "━━━━━━━━━━━━━━\n"..
+        "📡 Webhook Connected\n"..
+        "👤 Player: "..Player.Name.."\n"..
+        "━━━━━━━━━━━━━━"
+    )
+end)
+
+-- MINIMIZE
+local Minimized = false
+
+Header.MouseButton1Click:Connect(function()
+    Minimized = not Minimized
+
+    List.Visible = not Minimized
+    Status.Visible = not Minimized
+    Title.Visible = not Minimized
+    Test.Visible = not Minimized
+
+    Main.Size = Minimized
+        and UDim2.new(0,150,0,30)
+        or UDim2.new(0,220,0,310)
+
+    Header.Text = Minimized
+        and "TREASURE  [+]"
+        or "TREASURE  [-]"
+end)
+
+-- DRAG MOBILE
+local Dragging = false
+local DragStart
+local StartPosition
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+
+        Dragging = true
+        DragStart = input.Position
+        StartPosition = Main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if Dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+
+        local Delta = input.Position - DragStart
+
+        Main.Position = UDim2.new(
+            StartPosition.X.Scale,
+            StartPosition.X.Offset + Delta.X,
+            StartPosition.Y.Scale,
+            StartPosition.Y.Offset + Delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Dragging = false
+    end
+end)
+
+print("TREASURE DISCORD NOTIFIER V2 READY")
+
