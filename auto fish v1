@@ -1,0 +1,471 @@
+
+-- AUTO FISHING + AUTO SELL
+-- DELTA EXECUTOR | MOBILE
+-- SINGLE GUI + DRAG + MINIMIZE
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local VIM = game:GetService("VirtualInputManager")
+local CoreGui = game:GetService("CoreGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Player = Players.LocalPlayer
+
+--------------------------------------------------
+-- AUTO FISHING SETTINGS
+--------------------------------------------------
+
+local CAST_X, CAST_Y = 0.90, 0.51
+local STRIKE_X, STRIKE_Y = 0.90, 0.80
+
+local CAST_HOLD = 2
+local WAIT_AFTER_CAST = 9
+local STRIKE_DURATION = 8
+local STRIKE_DELAY = 0.15
+local LOOP_DELAY = 2
+
+local FishingEnabled = false
+local SwipeRunning = false
+
+--------------------------------------------------
+-- AUTO SELL SETTINGS
+--------------------------------------------------
+
+local Event = ReplicatedStorage
+    .Packages._Index["freyzs7_net@0.1.2"]
+    .net._remotes.FishingService.RemoteEvent
+
+local SellEnabled = false
+local DelayTime = 5
+local savedPosition = nil
+
+local TargetPosition = Vector3.new(
+    184.86, 113.13, -28.91
+)
+
+--------------------------------------------------
+-- CLEAN OLD GUI
+--------------------------------------------------
+
+local old = CoreGui:FindFirstChild("FishingSellCombined")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "FishingSellCombined"
+gui.ResetOnSpawn = false
+gui.Parent = (gethui and gethui()) or CoreGui
+
+--------------------------------------------------
+-- MAIN FRAME
+--------------------------------------------------
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0,180,0,105)
+Frame.Position = UDim2.new(0,15,0.4,0)
+Frame.BackgroundColor3 = Color3.fromRGB(30,30,35)
+Frame.BorderSizePixel = 0
+Frame.Parent = gui
+
+Instance.new("UICorner",Frame).CornerRadius =
+    UDim.new(0,8)
+
+--------------------------------------------------
+-- HEADER
+--------------------------------------------------
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1,0,0,27)
+Header.BackgroundColor3 = Color3.fromRGB(40,40,47)
+Header.BorderSizePixel = 0
+Header.Parent = Frame
+
+Instance.new("UICorner",Header).CornerRadius =
+    UDim.new(0,8)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,-38,1,0)
+Title.Position = UDim2.new(0,8,0,0)
+Title.BackgroundTransparency = 1
+Title.Text = "FISHING + SELL"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextSize = 12
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Header
+
+local MinButton = Instance.new("TextButton")
+MinButton.Size = UDim2.new(0,25,0,22)
+MinButton.Position = UDim2.new(1,-28,0,2)
+MinButton.BackgroundColor3 = Color3.fromRGB(65,65,70)
+MinButton.Text = "-"
+MinButton.TextColor3 = Color3.new(1,1,1)
+MinButton.TextSize = 17
+MinButton.Font = Enum.Font.GothamBold
+MinButton.Parent = Header
+
+Instance.new("UICorner",MinButton).CornerRadius =
+    UDim.new(0,5)
+
+--------------------------------------------------
+-- FISHING BUTTON
+--------------------------------------------------
+
+local FishingButton = Instance.new("TextButton")
+FishingButton.Size = UDim2.new(0,80,0,27)
+FishingButton.Position = UDim2.new(0,7,0,34)
+FishingButton.BackgroundColor3 = Color3.fromRGB(150,40,40)
+FishingButton.Text = "FISH : OFF"
+FishingButton.TextColor3 = Color3.new(1,1,1)
+FishingButton.TextSize = 11
+FishingButton.Font = Enum.Font.GothamBold
+FishingButton.Parent = Frame
+
+Instance.new("UICorner",FishingButton).CornerRadius =
+    UDim.new(0,5)
+
+--------------------------------------------------
+-- SELL BUTTON
+--------------------------------------------------
+
+local SellButton = Instance.new("TextButton")
+SellButton.Size = UDim2.new(0,80,0,27)
+SellButton.Position = UDim2.new(0,93,0,34)
+SellButton.BackgroundColor3 = Color3.fromRGB(150,40,40)
+SellButton.Text = "SELL : OFF"
+SellButton.TextColor3 = Color3.new(1,1,1)
+SellButton.TextSize = 11
+SellButton.Font = Enum.Font.GothamBold
+SellButton.Parent = Frame
+
+Instance.new("UICorner",SellButton).CornerRadius =
+    UDim.new(0,5)
+
+--------------------------------------------------
+-- SELL DELAY INPUT
+--------------------------------------------------
+
+local Input = Instance.new("TextBox")
+Input.Size = UDim2.new(0,55,0,25)
+Input.Position = UDim2.new(0,7,0,72)
+Input.BackgroundColor3 = Color3.fromRGB(50,50,55)
+Input.TextColor3 = Color3.new(1,1,1)
+Input.PlaceholderText = "Detik"
+Input.Text = "5"
+Input.TextSize = 12
+Input.Font = Enum.Font.Gotham
+Input.ClearTextOnFocus = false
+Input.Parent = Frame
+
+Instance.new("UICorner",Input).CornerRadius =
+    UDim.new(0,5)
+
+local InputLabel = Instance.new("TextLabel")
+InputLabel.Size = UDim2.new(0,95,0,25)
+InputLabel.Position = UDim2.new(0,68,0,72)
+InputLabel.BackgroundTransparency = 1
+InputLabel.Text = "JEDA SELL (s)"
+InputLabel.TextColor3 = Color3.fromRGB(200,200,200)
+InputLabel.TextSize = 11
+InputLabel.Font = Enum.Font.Gotham
+InputLabel.TextXAlignment = Enum.TextXAlignment.Left
+InputLabel.Parent = Frame
+
+--------------------------------------------------
+-- DRAG GUI (HEADER ONLY)
+--------------------------------------------------
+
+local dragging = false
+local dragStart
+local startPos
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+
+        dragging = true
+        dragStart = input.Position
+        startPos = Frame.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+
+        local delta = input.Position - dragStart
+
+        Frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+--------------------------------------------------
+-- MINIMIZE
+--------------------------------------------------
+
+local minimized = false
+
+MinButton.MouseButton1Click:Connect(function()
+    minimized = not minimized
+
+    if minimized then
+        Frame.Size = UDim2.new(0,180,0,27)
+        FishingButton.Visible = false
+        SellButton.Visible = false
+        Input.Visible = false
+        InputLabel.Visible = false
+        MinButton.Text = "+"
+    else
+        Frame.Size = UDim2.new(0,180,0,105)
+        FishingButton.Visible = true
+        SellButton.Visible = true
+        Input.Visible = true
+        InputLabel.Visible = true
+        MinButton.Text = "-"
+    end
+end)
+
+--------------------------------------------------
+-- FISHING: CAST
+--------------------------------------------------
+
+local function cast()
+    local size = workspace.CurrentCamera.ViewportSize
+
+    local x = size.X * CAST_X
+    local y = size.Y * CAST_Y
+
+    VIM:SendMouseButtonEvent(x,y,0,true,game,0)
+    task.wait(CAST_HOLD)
+    VIM:SendMouseButtonEvent(x,y,0,false,game,0)
+end
+
+--------------------------------------------------
+-- FISHING: STRIKE
+--------------------------------------------------
+
+local function clickStrike()
+    local size = workspace.CurrentCamera.ViewportSize
+
+    local x = size.X * STRIKE_X
+    local y = size.Y * STRIKE_Y
+
+    VIM:SendMouseButtonEvent(x,y,0,true,game,0)
+    VIM:SendMouseButtonEvent(x,y,0,false,game,0)
+end
+
+--------------------------------------------------
+-- FISHING: A / D
+--------------------------------------------------
+
+local function sendKey(key)
+    local keyCode = key == "A"
+        and Enum.KeyCode.A
+        or Enum.KeyCode.D
+
+    VIM:SendKeyEvent(true,keyCode,false,game)
+    task.wait(0.05)
+    VIM:SendKeyEvent(false,keyCode,false,game)
+end
+
+local function findDirection()
+    local PlayerGui = Player:FindFirstChild("PlayerGui")
+    if not PlayerGui then return nil end
+
+    for _,obj in ipairs(PlayerGui:GetDescendants()) do
+        if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+            if obj.Visible then
+                local direction = obj.Text:match("^%s*([AD])%s*$")
+
+                if direction then
+                    return direction
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+--------------------------------------------------
+-- FISHING: AUTO SWIPE
+--------------------------------------------------
+
+local function swipeMonitor()
+    if SwipeRunning then return end
+
+    SwipeRunning = true
+
+    task.spawn(function()
+        local lastDirection = nil
+
+        while FishingEnabled do
+            local direction = findDirection()
+
+            if direction and direction ~= lastDirection then
+                sendKey(direction)
+                lastDirection = direction
+
+            elseif not direction then
+                lastDirection = nil
+            end
+
+            task.wait(0.05)
+        end
+
+        SwipeRunning = false
+    end)
+end
+
+--------------------------------------------------
+-- FISHING: MAIN LOOP
+--------------------------------------------------
+
+local function startFishing()
+    swipeMonitor()
+
+    while FishingEnabled do
+
+        cast()
+
+        task.wait(WAIT_AFTER_CAST)
+
+        if not FishingEnabled then break end
+
+        local startTime = os.clock()
+
+        while FishingEnabled
+        and os.clock() - startTime < STRIKE_DURATION do
+
+            clickStrike()
+            task.wait(STRIKE_DELAY)
+        end
+
+        task.wait(LOOP_DELAY)
+    end
+
+    FishingButton.Text = "FISH : OFF"
+    FishingButton.BackgroundColor3 =
+        Color3.fromRGB(150,40,40)
+end
+
+--------------------------------------------------
+-- SELL FUNCTION
+--------------------------------------------------
+
+local function sell()
+    pcall(function()
+        Event:FireServer("sell", {
+            "rarity",
+            "Normal"
+        })
+    end)
+end
+
+--------------------------------------------------
+-- SELL LOOP
+--------------------------------------------------
+
+local function startSell()
+    local angka = tonumber(Input.Text)
+
+    if not angka or angka <= 0 then
+        return
+    end
+
+    DelayTime = angka
+
+    local character = Player.Character
+    local root = character
+        and character:FindFirstChild("HumanoidRootPart")
+
+    if not root then return end
+
+    -- SIMPAN POSISI AWAL
+    savedPosition = root.CFrame
+
+    -- TELEPORT KE LOKASI SELL
+    root.CFrame = CFrame.new(TargetPosition)
+
+    task.wait(0.5)
+
+    -- AKTIFKAN AUTO SELL
+    SellEnabled = true
+
+    SellButton.Text = "SELL : ON"
+    SellButton.BackgroundColor3 =
+        Color3.fromRGB(30,120,60)
+
+    -- SELL PERTAMA
+    sell()
+
+    -- KEMBALI KE POSISI AWAL
+    if root.Parent then
+        root.CFrame = savedPosition
+    end
+
+    -- LOOP AUTO SELL
+    task.spawn(function()
+        while SellEnabled do
+            task.wait(DelayTime)
+
+            if SellEnabled then
+                sell()
+            end
+        end
+    end)
+end
+
+--------------------------------------------------
+-- FISHING ON / OFF
+--------------------------------------------------
+
+FishingButton.MouseButton1Click:Connect(function()
+
+    FishingEnabled = not FishingEnabled
+
+    if FishingEnabled then
+        FishingButton.Text = "FISH : ON"
+        FishingButton.BackgroundColor3 =
+            Color3.fromRGB(35,130,65)
+
+        task.spawn(startFishing)
+    else
+        FishingButton.Text = "FISH : OFF"
+        FishingButton.BackgroundColor3 =
+            Color3.fromRGB(150,40,40)
+    end
+end)
+
+--------------------------------------------------
+-- SELL ON / OFF
+--------------------------------------------------
+
+SellButton.MouseButton1Click:Connect(function()
+
+    if SellEnabled then
+        SellEnabled = false
+
+        SellButton.Text = "SELL : OFF"
+        SellButton.BackgroundColor3 =
+            Color3.fromRGB(150,40,40)
+
+        return
+    end
+
+    startSell()
+end)
+
