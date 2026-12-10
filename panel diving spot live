@@ -1,0 +1,256 @@
+-- DIVING SPOTS LIVE EXPLORER MINI V2
+-- DELTA EXECUTOR | MOBILE
+-- LIVE FOLDER EXPLORER
+-- DRAG + MINIMIZE + REFRESH
+
+local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local UIS = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local FolderName = "DivingSpots"
+local GuiName = "DivingSpotsExplorer"
+
+-- HAPUS GUI LAMA
+pcall(function()
+    CoreGui:FindFirstChild(GuiName):Destroy()
+end)
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = GuiName
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = CoreGui
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 220, 0, 280)
+Frame.Position = UDim2.new(0, 15, 0.35, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+Frame.BorderSizePixel = 0
+Frame.Parent = ScreenGui
+
+Instance.new("UICorner", Frame).CornerRadius =
+    UDim.new(0, 8)
+
+-- HEADER
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 32)
+Header.BackgroundColor3 = Color3.fromRGB(35, 120, 65)
+Header.BorderSizePixel = 0
+Header.Parent = Frame
+
+Instance.new("UICorner", Header).CornerRadius =
+    UDim.new(0, 8)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -65, 1, 0)
+Title.Position = UDim2.new(0, 10, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "DIVING SPOTS"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextSize = 13
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Header
+
+-- MINIMIZE
+local MinButton = Instance.new("TextButton")
+MinButton.Size = UDim2.new(0, 30, 0, 25)
+MinButton.Position = UDim2.new(1, -35, 0, 3)
+MinButton.BackgroundColor3 = Color3.fromRGB(20, 85, 45)
+MinButton.Text = "-"
+MinButton.TextColor3 = Color3.new(1, 1, 1)
+MinButton.TextSize = 18
+MinButton.Parent = Header
+
+Instance.new("UICorner", MinButton).CornerRadius =
+    UDim.new(0, 5)
+
+-- CONTENT
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, 0, 1, -32)
+Content.Position = UDim2.new(0, 0, 0, 32)
+Content.BackgroundTransparency = 1
+Content.Parent = Frame
+
+-- STATUS
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, -12, 0, 25)
+Status.Position = UDim2.new(0, 6, 0, 3)
+Status.BackgroundTransparency = 1
+Status.Text = "● LIVE | SPOTS: 0"
+Status.TextColor3 = Color3.fromRGB(100, 255, 130)
+Status.TextSize = 11
+Status.Font = Enum.Font.GothamBold
+Status.TextXAlignment = Enum.TextXAlignment.Left
+Status.Parent = Content
+
+-- REFRESH
+local Refresh = Instance.new("TextButton")
+Refresh.Size = UDim2.new(1, -12, 0, 27)
+Refresh.Position = UDim2.new(0, 6, 0, 30)
+Refresh.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+Refresh.Text = "REFRESH"
+Refresh.TextColor3 = Color3.new(1, 1, 1)
+Refresh.TextSize = 11
+Refresh.Font = Enum.Font.GothamBold
+Refresh.Parent = Content
+
+Instance.new("UICorner", Refresh).CornerRadius =
+    UDim.new(0, 5)
+
+-- LIST
+local List = Instance.new("ScrollingFrame")
+List.Size = UDim2.new(1, -12, 1, -67)
+List.Position = UDim2.new(0, 6, 0, 62)
+List.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+List.BorderSizePixel = 0
+List.ScrollBarThickness = 4
+List.CanvasSize = UDim2.new(0, 0, 0, 0)
+List.Parent = Content
+
+Instance.new("UICorner", List).CornerRadius =
+    UDim.new(0, 5)
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 4)
+Layout.Parent = List
+
+local Padding = Instance.new("UIPadding")
+Padding.PaddingTop = UDim.new(0, 5)
+Padding.PaddingLeft = UDim.new(0, 5)
+Padding.PaddingRight = UDim.new(0, 5)
+Padding.Parent = List
+
+-- FOLDER
+local Folder = Workspace:FindFirstChild(FolderName)
+
+local function UpdateList()
+    for _, v in ipairs(List:GetChildren()) do
+        if v:IsA("TextLabel") then
+            v:Destroy()
+        end
+    end
+
+    Folder = Workspace:FindFirstChild(FolderName)
+
+    if not Folder then
+        Status.Text = "FOLDER NOT FOUND"
+        Status.TextColor3 = Color3.fromRGB(255, 90, 90)
+        return
+    end
+
+    local Items = Folder:GetChildren()
+
+    Status.Text = "● LIVE | SPOTS: " .. #Items
+    Status.TextColor3 = Color3.fromRGB(100, 255, 130)
+
+    for i, obj in ipairs(Items) do
+        local Item = Instance.new("TextLabel")
+        Item.Size = UDim2.new(1, -5, 0, 25)
+        Item.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
+        Item.BorderSizePixel = 0
+        Item.Text = "  " .. i .. ". " .. obj.Name
+            .. " [" .. obj.ClassName .. "]"
+        Item.TextColor3 = Color3.fromRGB(230, 230, 230)
+        Item.TextSize = 10
+        Item.Font = Enum.Font.Gotham
+        Item.TextXAlignment = Enum.TextXAlignment.Left
+        Item.Parent = List
+    end
+
+    task.wait()
+    List.CanvasSize = UDim2.new(
+        0, 0, 0, Layout.AbsoluteContentSize.Y + 10
+    )
+end
+
+-- LIVE DETECTION
+local AddedConnection
+local RemovedConnection
+
+local function ConnectFolder()
+    if AddedConnection then
+        AddedConnection:Disconnect()
+    end
+
+    if RemovedConnection then
+        RemovedConnection:Disconnect()
+    end
+
+    Folder = Workspace:FindFirstChild(FolderName)
+
+    if Folder then
+        AddedConnection = Folder.ChildAdded:Connect(UpdateList)
+        RemovedConnection = Folder.ChildRemoved:Connect(UpdateList)
+    end
+
+    UpdateList()
+end
+
+Refresh.MouseButton1Click:Connect(ConnectFolder)
+
+ConnectFolder()
+
+-- DETEKSI FOLDER JIKA MUNCUL BELAKANGAN
+Workspace.ChildAdded:Connect(function(obj)
+    if obj.Name == FolderName then
+        ConnectFolder()
+    end
+end)
+
+-- MINIMIZE
+local Minimized = false
+
+MinButton.MouseButton1Click:Connect(function()
+    Minimized = not Minimized
+
+    if Minimized then
+        Content.Visible = false
+        Frame.Size = UDim2.new(0, 120, 0, 32)
+        Title.Text = "DIVING +"
+        MinButton.Text = "+"
+    else
+        Content.Visible = true
+        Frame.Size = UDim2.new(0, 220, 0, 280)
+        Title.Text = "DIVING SPOTS"
+        MinButton.Text = "-"
+    end
+end)
+
+-- DRAG MOBILE + PC
+local Dragging = false
+local DragStart
+local StartPos
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        Dragging = true
+        DragStart = input.Position
+        StartPos = Frame.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if Dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local Delta = input.Position - DragStart
+
+        Frame.Position = UDim2.new(
+            StartPos.X.Scale,
+            StartPos.X.Offset + Delta.X,
+            StartPos.Y.Scale,
+            StartPos.Y.Offset + Delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        Dragging = false
+    end
+end)
