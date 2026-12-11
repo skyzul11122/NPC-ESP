@@ -1,0 +1,318 @@
+
+-- FRIEND JOIN DISCORD NOTIFIER V2
+-- DELTA EXECUTOR | MOBILE
+-- REALTIME ACTIVITY NOTIFICATION
+-- REJOIN DETECTION + WEBHOOK
+-- DRAG + MINIMIZE
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+
+local Player = Players.LocalPlayer
+
+-- DISCORD WEBHOOK
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1578362447473934399/R64DaqcfVmlzzEjMCRunukDZD_l3V7j3lxYvkojwhKu43iJ6_BtdhBeIItR-EC0VcwPn"
+
+-- DAFTAR USERNAME TEMAN
+local Friends = {
+    "vellyne_bella",
+    "johannasora",
+    "steph4nielver",
+    "strawberry_cakex9",
+    "Melynaagnesia",
+    "camilla_10140",
+    "kiddojiro",
+    "AjiAlisa_12",
+    "Queennana_32",
+    "Noyaaja13",
+    "xyr_chaa1",
+    "anjaniesm",
+    "Caakittyw",
+    "Litaa080721",
+    "miyo0u",
+    "Yosimoni3",
+    "DrVanjayz",
+    "Demonic_c3c3",
+    "Mad_chaachi",
+    "Cxion_aaa",
+    "eastjes",
+    "peanutbutterzx11",
+    "wilhazelle3",
+    "yasinnashrullah",
+    "Handiytrr",
+    "Apple_merah00",
+    "AmazonServiced",
+    "naomi_tomoyoy",
+    "Umaruty19",
+    "FreyzS77",
+    "letitflowy",
+    "snowhiteekittyy12",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "UsernameTeman3",
+    "lilia_0630",
+    "cewekmnisy",
+}
+
+local Request =
+    (syn and syn.request)
+    or http_request
+    or request
+
+local Enabled = false
+local Notified = {}
+
+-- GUI PARENT
+local Parent = (gethui and gethui()) or CoreGui
+
+local Old = Parent:FindFirstChild("FriendJoinNotifier")
+if Old then Old:Destroy() end
+
+-- GUI
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "FriendJoinNotifier"
+Gui.ResetOnSpawn = false
+Gui.Parent = Parent
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0,200,0,170)
+Main.Position = UDim2.new(0,15,0.35,0)
+Main.BackgroundColor3 = Color3.fromRGB(25,25,30)
+Main.BorderSizePixel = 0
+Main.Parent = Gui
+
+Instance.new("UICorner",Main).CornerRadius = UDim.new(0,8)
+
+-- HEADER
+local Header = Instance.new("TextButton")
+Header.Size = UDim2.new(1,0,0,30)
+Header.BackgroundColor3 = Color3.fromRGB(35,120,65)
+Header.Text = "FRIEND JOIN [-]"
+Header.TextColor3 = Color3.new(1,1,1)
+Header.TextSize = 11
+Header.Font = Enum.Font.GothamBold
+Header.Parent = Main
+
+Instance.new("UICorner",Header).CornerRadius = UDim.new(0,8)
+
+-- STATUS
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1,-12,0,22)
+Status.Position = UDim2.new(0,6,0,35)
+Status.BackgroundTransparency = 1
+Status.Text = "STATUS: OFF"
+Status.TextColor3 = Color3.fromRGB(180,180,180)
+Status.TextSize = 10
+Status.Font = Enum.Font.Gotham
+Status.Parent = Main
+
+-- ON OFF
+local Toggle = Instance.new("TextButton")
+Toggle.Size = UDim2.new(1,-12,0,30)
+Toggle.Position = UDim2.new(0,6,0,60)
+Toggle.BackgroundColor3 = Color3.fromRGB(48,48,55)
+Toggle.Text = "MONITOR: OFF"
+Toggle.TextColor3 = Color3.new(1,1,1)
+Toggle.TextSize = 11
+Toggle.Font = Enum.Font.GothamBold
+Toggle.Parent = Main
+
+Instance.new("UICorner",Toggle).CornerRadius = UDim.new(0,5)
+
+-- TEST
+local Test = Instance.new("TextButton")
+Test.Size = UDim2.new(1,-12,0,27)
+Test.Position = UDim2.new(0,6,0,97)
+Test.BackgroundColor3 = Color3.fromRGB(65,75,110)
+Test.Text = "TEST DISCORD"
+Test.TextColor3 = Color3.new(1,1,1)
+Test.TextSize = 10
+Test.Font = Enum.Font.GothamBold
+Test.Parent = Main
+
+Instance.new("UICorner",Test).CornerRadius = UDim.new(0,5)
+
+-- DISCORD SENDER
+local function SendDiscord(message)
+    if not Request then
+        Status.Text = "HTTP NOT SUPPORTED"
+        return
+    end
+
+    if WEBHOOK_URL == "ISI_WEBHOOK_DISCORD"
+    or WEBHOOK_URL == "" then
+        Status.Text = "WEBHOOK BELUM DIISI"
+        return
+    end
+
+    task.spawn(function()
+        local success,response = pcall(function()
+            return Request({
+                Url = WEBHOOK_URL,
+                Method = "POST",
+                Headers = {
+                    ["Content-Type"] = "application/json"
+                },
+                Body = HttpService:JSONEncode({
+                    content = message
+                })
+            })
+        end)
+
+        if success then
+            local code = tonumber(
+                response and (response.StatusCode or response.Status)
+            ) or 0
+
+            if code >= 200 and code < 300 then
+                Status.Text = "DISCORD: SENT"
+            else
+                Status.Text = "DISCORD: ERROR "..code
+            end
+        else
+            Status.Text = "SEND FAILED"
+            warn(response)
+        end
+    end)
+end
+
+-- CHECK FRIEND
+local function CheckPlayer(plr)
+    if not Enabled then return end
+
+    for _,username in ipairs(Friends) do
+        if string.lower(plr.Name) == string.lower(username) then
+
+            if Notified[plr.UserId] then return end
+            Notified[plr.UserId] = true
+
+            -- NOTIFICATION FORMAT
+            local message =
+                "🟢 **ONLINE**\n\n" ..
+                "`[FRIEND]` " .. plr.Name .. "\n" ..
+                "`[DISPLAY]` " .. plr.DisplayName .. "\n" ..
+                "`[TIME]` " .. os.date("%H:%M:%S")
+
+            SendDiscord(message)
+            break
+        end
+    end
+end
+
+-- PLAYER JOIN
+Players.PlayerAdded:Connect(function(plr)
+    CheckPlayer(plr)
+end)
+
+-- PLAYER LEAVE: RESET NOTIFICATION
+Players.PlayerRemoving:Connect(function(plr)
+    Notified[plr.UserId] = nil
+end)
+
+-- CHECK EXISTING PLAYERS
+local function CheckExisting()
+    for _,plr in ipairs(Players:GetPlayers()) do
+        if plr ~= Player then
+            CheckPlayer(plr)
+        end
+    end
+end
+
+-- TOGGLE
+Toggle.MouseButton1Click:Connect(function()
+    Enabled = not Enabled
+
+    if Enabled then
+        Toggle.Text = "MONITOR: ON"
+        Toggle.BackgroundColor3 = Color3.fromRGB(30,110,60)
+        Status.Text = "STATUS: MONITORING"
+
+        CheckExisting()
+    else
+        Toggle.Text = "MONITOR: OFF"
+        Toggle.BackgroundColor3 = Color3.fromRGB(48,48,55)
+        Status.Text = "STATUS: OFF"
+    end
+end)
+
+-- TEST DISCORD
+Test.MouseButton1Click:Connect(function()
+    SendDiscord(
+        "🟢 **ONLINE**\n\n" ..
+        "`[FRIEND]` " .. Player.Name .. "\n" ..
+        "`[DISPLAY]` " .. Player.DisplayName .. "\n" ..
+        "`[TIME]` " .. os.date("%H:%M:%S")
+    )
+end)
+
+-- MINIMIZE
+local Minimized = false
+
+Header.MouseButton1Click:Connect(function()
+    Minimized = not Minimized
+
+    Status.Visible = not Minimized
+    Toggle.Visible = not Minimized
+    Test.Visible = not Minimized
+
+    Main.Size = Minimized
+        and UDim2.new(0,150,0,30)
+        or UDim2.new(0,200,0,170)
+
+    Header.Text = Minimized
+        and "FRIEND JOIN [+]"
+        or "FRIEND JOIN [-]"
+end)
+
+-- DRAG MOBILE
+local Dragging = false
+local DragStart
+local StartPosition
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+
+        Dragging = true
+        DragStart = input.Position
+        StartPosition = Main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if Dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+
+        local Delta = input.Position - DragStart
+
+        Main.Position = UDim2.new(
+            StartPosition.X.Scale,
+            StartPosition.X.Offset + Delta.X,
+            StartPosition.Y.Scale,
+            StartPosition.Y.Offset + Delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Dragging = false
+    end
+end)
+
+print("FRIEND JOIN DISCORD NOTIFIER V2 READY")
