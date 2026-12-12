@@ -1,0 +1,638 @@
+
+-- ITEM AUTO TELEPORT V12 + AUTO AMBIL BAHAN
+-- DELTA EXECUTOR | ANDROID
+-- TWEEN GOTO + SPEED SETTINGS
+-- AUTO PICKUP PROXIMITY PROMPT
+-- ITEM SELECT + DELAY + DRAG + MINIMIZE
+-- ON/OFF WAJIB LEWAT START POSITION
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Player = Players.LocalPlayer
+
+local Enabled = false
+local DelayTime = 2
+local Speed = 16
+local WorkerRunning = false
+local Minimized = false
+local CurrentTween = nil
+local holdingPrompt = nil
+
+-- COORDINATES
+
+local StartPosition = Vector3.new(-24.21, 107.58, -50.81)
+
+local OnPosition = Vector3.new(145.84, -18.76, -4.82)
+local OffPosition = Vector3.new(-92.61, 113.13, -126.59)
+
+-- TARGET ITEMS
+
+local Targets = {
+    "RustyRing",
+    "ScrapIron",
+    "AncientCoin",
+    "GoldScrap",
+    "Pearl",
+    "TreasureChest",
+    "OldBottle",
+    "RiverStone",
+    "Shell"
+}
+
+local ItemEnabled = {}
+
+for _, name in ipairs(Targets) do
+    ItemEnabled[name] = true
+end
+
+-- CLEAN OLD GUI
+
+local old = CoreGui:FindFirstChild("ItemAutoTP_V12")
+if old then old:Destroy() end
+
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "ItemAutoTP_V12"
+GUI.ResetOnSpawn = false
+
+local success = pcall(function()
+    GUI.Parent = CoreGui
+end)
+
+if not success then
+    GUI.Parent = Player:WaitForChild("PlayerGui")
+end
+
+-- MASTER BUTTON
+
+local Master = Instance.new("TextButton")
+Master.Size = UDim2.new(0,70,0,28)
+Master.Position = UDim2.new(0,12,0.5,0)
+Master.BackgroundColor3 = Color3.fromRGB(35,35,35)
+Master.TextColor3 = Color3.new(1,1,1)
+Master.TextSize = 11
+Master.Text = "TP OFF"
+Master.Parent = GUI
+
+Instance.new("UICorner",Master).CornerRadius =
+    UDim.new(0,6)
+
+-- PANEL
+
+local Panel = Instance.new("Frame")
+Panel.Size = UDim2.new(0,150,0,310)
+Panel.Position = UDim2.new(0,90,0.5,-155)
+Panel.BackgroundColor3 = Color3.fromRGB(28,28,28)
+Panel.BorderSizePixel = 0
+Panel.Parent = GUI
+
+Instance.new("UICorner",Panel).CornerRadius =
+    UDim.new(0,7)
+
+-- HEADER
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1,0,0,28)
+Header.BackgroundColor3 = Color3.fromRGB(45,45,45)
+Header.Parent = Panel
+
+Instance.new("UICorner",Header).CornerRadius =
+    UDim.new(0,6)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,-35,1,0)
+Title.Position = UDim2.new(0,7,0,0)
+Title.BackgroundTransparency = 1
+Title.Text = "ITEM SELECT"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextSize = 11
+Title.Parent = Header
+
+local MinButton = Instance.new("TextButton")
+MinButton.Size = UDim2.new(0,27,0,23)
+MinButton.Position = UDim2.new(1,-30,0,2)
+MinButton.BackgroundColor3 = Color3.fromRGB(65,65,65)
+MinButton.Text = "-"
+MinButton.TextColor3 = Color3.new(1,1,1)
+MinButton.TextSize = 14
+MinButton.Parent = Header
+
+Instance.new("UICorner",MinButton).CornerRadius =
+    UDim.new(0,5)
+
+-- DRAG
+
+local dragging = false
+local dragStart
+local startPos
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        dragStart = input.Position
+        startPos = Panel.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+
+        local delta = input.Position - dragStart
+
+        Panel.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = false
+    end
+end)
+
+-- ITEM LIST
+
+local List = Instance.new("Frame")
+List.Size = UDim2.new(1,0,0,180)
+List.Position = UDim2.new(0,0,0,30)
+List.BackgroundTransparency = 1
+List.Parent = Panel
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0,2)
+Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+Layout.Parent = List
+
+for _,name in ipairs(Targets) do
+
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(0,140,0,23)
+    Button.BackgroundColor3 = Color3.fromRGB(20,110,50)
+    Button.TextColor3 = Color3.new(1,1,1)
+    Button.TextSize = 10
+    Button.Parent = List
+
+    Button.Text = name ..
+        (ItemEnabled[name] and " ON" or " OFF")
+
+    Button.BackgroundColor3 = ItemEnabled[name]
+        and Color3.fromRGB(20,110,50)
+        or Color3.fromRGB(65,65,65)
+
+    Button.MouseButton1Click:Connect(function()
+        ItemEnabled[name] = not ItemEnabled[name]
+
+        Button.Text = name ..
+            (ItemEnabled[name] and " ON" or " OFF")
+
+        Button.BackgroundColor3 = ItemEnabled[name]
+            and Color3.fromRGB(20,110,50)
+            or Color3.fromRGB(65,65,65)
+    end)
+end
+
+-- DELAY SETTINGS
+
+local DelayLabel = Instance.new("TextLabel")
+DelayLabel.Size = UDim2.new(0,55,0,23)
+DelayLabel.Position = UDim2.new(0,5,0,215)
+DelayLabel.BackgroundTransparency = 1
+DelayLabel.Text = "JEDA (s)"
+DelayLabel.TextColor3 = Color3.new(1,1,1)
+DelayLabel.TextSize = 10
+DelayLabel.Parent = Panel
+
+local DelayBox = Instance.new("TextBox")
+DelayBox.Size = UDim2.new(0,75,0,23)
+DelayBox.Position = UDim2.new(1,-82,0,215)
+DelayBox.BackgroundColor3 = Color3.fromRGB(55,55,55)
+DelayBox.TextColor3 = Color3.new(1,1,1)
+DelayBox.PlaceholderText = "Detik"
+DelayBox.Text = "2"
+DelayBox.TextSize = 11
+DelayBox.ClearTextOnFocus = false
+DelayBox.Parent = Panel
+
+Instance.new("UICorner",DelayBox).CornerRadius =
+    UDim.new(0,5)
+
+DelayBox.FocusLost:Connect(function()
+
+    local value = tonumber(DelayBox.Text)
+
+    if value and value >= 0.2 then
+        DelayTime = math.clamp(value,0.2,300)
+        DelayBox.Text = tostring(DelayTime)
+    else
+        DelayBox.Text = tostring(DelayTime)
+    end
+end)
+
+-- SPEED SETTINGS
+
+local SpeedLabel = Instance.new("TextLabel")
+SpeedLabel.Size = UDim2.new(0,55,0,23)
+SpeedLabel.Position = UDim2.new(0,5,0,245)
+SpeedLabel.BackgroundTransparency = 1
+SpeedLabel.Text = "SPEED"
+SpeedLabel.TextColor3 = Color3.new(1,1,1)
+SpeedLabel.TextSize = 10
+SpeedLabel.Parent = Panel
+
+local SpeedBox = Instance.new("TextBox")
+SpeedBox.Size = UDim2.new(0,75,0,23)
+SpeedBox.Position = UDim2.new(1,-82,0,245)
+SpeedBox.BackgroundColor3 = Color3.fromRGB(55,55,55)
+SpeedBox.TextColor3 = Color3.new(1,1,1)
+SpeedBox.Text = "16"
+SpeedBox.TextSize = 11
+SpeedBox.ClearTextOnFocus = false
+SpeedBox.Parent = Panel
+
+Instance.new("UICorner",SpeedBox).CornerRadius =
+    UDim.new(0,5)
+
+SpeedBox.FocusLost:Connect(function()
+
+    local value = tonumber(SpeedBox.Text)
+
+    if value and value >= 1 then
+        Speed = math.clamp(value,1,100)
+        SpeedBox.Text = tostring(Speed)
+    else
+        SpeedBox.Text = tostring(Speed)
+    end
+end)
+
+-- MINIMIZE
+
+MinButton.MouseButton1Click:Connect(function()
+
+    Minimized = not Minimized
+
+    List.Visible = not Minimized
+    DelayLabel.Visible = not Minimized
+    DelayBox.Visible = not Minimized
+    SpeedLabel.Visible = not Minimized
+    SpeedBox.Visible = not Minimized
+
+    Panel.Size = Minimized
+        and UDim2.new(0,150,0,28)
+        or UDim2.new(0,150,0,310)
+
+    MinButton.Text = Minimized and "+" or "-"
+end)
+
+-- TWEEN GOTO
+
+local function StopTween()
+
+    if CurrentTween then
+        CurrentTween:Cancel()
+        CurrentTween = nil
+    end
+end
+
+local function TweenGoto(position)
+
+    local Character = Player.Character
+    if not Character then return false end
+
+    local Root = Character:FindFirstChild("HumanoidRootPart")
+    if not Root then return false end
+
+    StopTween()
+
+    local distance = (Root.Position - position).Magnitude
+
+    if distance < 0.1 then
+        return true
+    end
+
+    local duration = distance / Speed
+
+    local TweenInfoValue = TweenInfo.new(
+        duration,
+        Enum.EasingStyle.Linear,
+        Enum.EasingDirection.InOut
+    )
+
+    CurrentTween = TweenService:Create(
+        Root,
+        TweenInfoValue,
+        {CFrame = CFrame.new(position)}
+    )
+
+    local thisTween = CurrentTween
+
+    thisTween:Play()
+    thisTween.Completed:Wait()
+
+    if CurrentTween == thisTween then
+        CurrentTween = nil
+    end
+
+    return thisTween.PlaybackState ==
+        Enum.PlaybackState.Completed
+end
+
+-- FIND NEAREST SELECTED ITEM
+
+local function FindTarget()
+
+    local Character = Player.Character
+    if not Character then return nil end
+
+    local Root = Character:FindFirstChild("HumanoidRootPart")
+    if not Root then return nil end
+
+    local nearest = nil
+    local shortest = math.huge
+
+    for _,obj in ipairs(Workspace:GetDescendants()) do
+
+        if ItemEnabled[obj.Name] then
+
+            local position
+
+            if obj:IsA("BasePart") then
+                position = obj.Position
+
+            elseif obj:IsA("Model") then
+
+                local ok, pivot = pcall(function()
+                    return obj:GetPivot()
+                end)
+
+                if ok then
+                    position = pivot.Position
+                end
+            end
+
+            if position then
+
+                local distance =
+                    (Root.Position-position).Magnitude
+
+                if distance < shortest then
+                    shortest = distance
+                    nearest = position
+                end
+            end
+        end
+    end
+
+    return nearest
+end
+
+-- AUTO AMBIL BAHAN
+
+local function IsPickup(prompt)
+
+    local action = string.lower(prompt.ActionText or "")
+    local object = string.lower(prompt.ObjectText or "")
+
+    return string.find(action, "pick up", 1, true)
+        or string.find(action, "ambil bahan", 1, true)
+        or string.find(object, "small gold scrap", 1, true)
+end
+
+local function GetPromptPosition(prompt)
+
+    local parent = prompt.Parent
+
+    if parent:IsA("Attachment") then
+        return parent.WorldPosition
+
+    elseif parent:IsA("BasePart") then
+        return parent.Position
+    end
+
+    return nil
+end
+
+local function FindPrompt()
+
+    local Character = Player.Character
+    local Root = Character and
+        Character:FindFirstChild("HumanoidRootPart")
+
+    if not Root then return nil end
+
+    local nearest = nil
+    local nearestDistance = math.huge
+
+    for _,obj in ipairs(Workspace:GetDescendants()) do
+
+        if obj:IsA("ProximityPrompt")
+        and obj.Enabled
+        and IsPickup(obj) then
+
+            local position = GetPromptPosition(obj)
+
+            if position then
+
+                local distance =
+                    (Root.Position - position).Magnitude
+
+                if distance <= obj.MaxActivationDistance
+                and distance < nearestDistance then
+
+                    nearest = obj
+                    nearestDistance = distance
+                end
+            end
+        end
+    end
+
+    return nearest
+end
+
+-- STOP HOLD
+
+local function StopHolding()
+
+    if holdingPrompt then
+
+        pcall(function()
+            holdingPrompt:InputHoldEnd()
+        end)
+
+        holdingPrompt = nil
+    end
+end
+
+-- AUTO PICKUP LOOP
+
+task.spawn(function()
+
+    while GUI.Parent do
+
+        if Enabled then
+
+            local prompt = FindPrompt()
+
+            if prompt then
+
+                holdingPrompt = prompt
+
+                pcall(function()
+                    prompt:InputHoldBegin()
+                end)
+
+                local duration =
+                    math.max(prompt.HoldDuration,0.1)
+
+                local started = os.clock()
+
+                while Enabled
+                and prompt.Parent
+                and os.clock() - started < duration do
+
+                    task.wait(0.05)
+                end
+
+                StopHolding()
+
+                task.wait(0.3)
+
+            else
+                task.wait(0.25)
+            end
+
+        else
+            StopHolding()
+            task.wait(0.2)
+        end
+    end
+
+    StopHolding()
+end)
+
+-- AUTO TELEPORT WORKER
+
+local function StartTeleport()
+
+    if WorkerRunning then return end
+
+    WorkerRunning = true
+
+    task.spawn(function()
+
+        while Enabled do
+
+            local target = FindTarget()
+
+            if not Enabled then break end
+
+            if target then
+
+                -- ITEM FOUND
+                TweenGoto(target + Vector3.new(0,3,0))
+
+            else
+
+                -- ITEM NOT FOUND
+                TweenGoto(OnPosition)
+            end
+
+            if not Enabled then break end
+
+            task.wait(DelayTime)
+        end
+
+        WorkerRunning = false
+    end)
+end
+
+-- MASTER ON/OFF
+
+Master.MouseButton1Click:Connect(function()
+
+    if not Enabled then
+
+        -- ON
+
+        Enabled = true
+
+        Master.Text = "TP ON"
+        Master.BackgroundColor3 =
+            Color3.fromRGB(20,130,50)
+
+        task.spawn(function()
+
+            -- STEP 1: TRANSIT POSITION
+            local first = TweenGoto(StartPosition)
+
+            if not Enabled or not first then return end
+
+            -- STEP 2: ON POSITION
+            local second = TweenGoto(OnPosition)
+
+            if not Enabled or not second then return end
+
+            -- STEP 3: START AUTO TELEPORT
+            StartTeleport()
+        end)
+
+    else
+
+        -- OFF
+
+        Enabled = false
+
+        Master.Text = "TP OFF"
+        Master.BackgroundColor3 =
+            Color3.fromRGB(35,35,35)
+
+        -- STOP PICKUP
+        StopHolding()
+
+        -- STOP CURRENT MOVEMENT
+        StopTween()
+
+        task.spawn(function()
+
+            -- STEP 1: TRANSIT POSITION
+            local first = TweenGoto(StartPosition)
+
+            if not first then return end
+
+            -- STEP 2: OFF POSITION
+            local second = TweenGoto(OffPosition)
+
+            if not second then return end
+
+            -- STEP 3: WAIT
+            task.wait(2)
+
+            -- STEP 4: AUTO SELL
+
+            local Event = ReplicatedStorage
+                .Packages._Index["freyzs7_net@0.1.2"]
+                .net._remotes.DivingService.RemoteEvent
+
+            pcall(function()
+                Event:FireServer("sell", {
+                    kind = "all"
+                })
+            end)
+        end)
+    end
+end)
+
